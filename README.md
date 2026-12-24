@@ -24,6 +24,12 @@
 
 via54ScholaBot 是集**学术检索及研究、报告检索及研究、文献检索及研究**于一体的深度研究引擎。它由 `via54Medit` 与「攻玉学术：科研 AI Harness」之理念深度融合而生，以 Go 构建，模块清晰、接口优雅，可在本地、服务器或 CI 中一键运行。
 
+> **生态契约边界 / Ecosystem Contract**：
+> - `via54ScholaBot`（Go，零 Python 依赖）：负责高速学术/报告/文献检索与结构化 JSON 产出。
+> - `via54Medit`（Go + Python）：负责临床循证医学（PICO/GRADE）与 PDF bbox 证据核验。
+> - `via54MedSlide`（Python）：负责零碰撞 PPTX 生成与 PPTEval 排版质检。
+> - `via54SciForge`（Python）：负责上游自主科研编排、沙箱模拟与算法进化，按 JSON 契约消费上述引擎而非重复实现。
+
 via54ScholaBot is a deep-research engine uniting **academic search & research, report search & research, and literature search & research**. Born from the fusion of `via54Medit` with the philosophy of "Jadense: A Research AI Harness", it is written in Go — modular, elegant, and ready to run locally, on servers, or in CI.
 
 ## ✦ 星图 / The Star Map
