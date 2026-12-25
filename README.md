@@ -112,6 +112,10 @@ go vet ./internal/... ./cmd/...
 
 内置 9 项单元测试覆盖：关键词提取、研究规划、三层记忆（含去重与持久化）、OpenAlex / Semantic Scholar 检索适配（httptest mock）、跨源去重、诗意化渲染、技能执行、模型路由降级。
 
+## ✦ Agent Skill (AAIF)
+
+本仓库已内置遵循 **AAIF / agentskills.io** 规范的标准技能文件：[`skills/via54-scholabot/SKILL.md`](skills/via54-scholabot/SKILL.md)（单一真相源同步自 [`via54Skills`](https://github.com/veawho/via54Skills/blob/main/skills/via54-scholabot/SKILL.md)），并与 `via54-medit` / `via54-evidence-slide-audit` / `via54-sciforge` 明确互斥边界（Go 无头 CLI 负责多源学术、SEC EDGAR / OpenFDA FAERS 监管报告与 DOI 文献检索）。
+
 ## ✦ 协议 / License
 
 [AGPL v3.0](LICENSE) — 自由软件，永续闪耀。

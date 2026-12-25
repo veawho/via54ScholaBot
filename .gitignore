@@ -118,7 +118,9 @@ market-reports/
 references/
 rust/
 scripts/
-skills/
+skills/*
+!skills/via54-scholabot/
+!skills/via54-scholabot/SKILL.md
 templates/
 tests/
 pkg/
