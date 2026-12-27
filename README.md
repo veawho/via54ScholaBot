@@ -21,7 +21,7 @@
 <!-- via54Lab-growth-cta:end -->
 
 <!-- via54Lab-tagline:start -->
-> **学术论文、SEC 财报、FDA 药监，一条命令翻个底朝天。**
+> **学术论文、SEC 财报、FDA 药监，一条命令查个透彻。**
 >
 > *Papers, SEC filings, and FDA records—pulled from eight sources in one command.*
 <!-- via54Lab-tagline:end -->
