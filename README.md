@@ -1,3 +1,25 @@
+<!-- via54-gh-hero:start -->
+# via54ScholaBot · 学术深研引擎 / The Deep-Research Engine
+
+> 一条命令把学术论文、SEC 财报、FDA 药监记录从多个数据源查个透彻，产出带证据的结构化报告；纯 Go 构建，零 Python 依赖。
+
+**核心能力**
+
+- 三类研究入口：`academic`（学术）、`report`（报告 / SEC）、`lit`（按 DOI 查文献），`research` 可 `--scope all` 一次跑全
+- 零 Key 也能用：未配置任何模型 Key 时仍完成多源检索、去重、记忆与报告骨架生成（离线模式）
+- BYOK 模型路由：DeepSeek / MiniMax / 智谱 GLM / 任意 OpenAI 兼容端点
+- 记忆与自检：`memory save`、`skill list`、`doctor`，并可作为 Agent Skill 接入
+
+**快速开始**
+
+```bash
+go build -o build/schola ./cmd/schola
+./schola research "CRISPR gene editing advances" --scope all --depth 2 --out research.md
+```
+
+文档索引：[llms.txt](./llms.txt) · 完整说明见下方原有章节。
+<!-- via54-gh-hero:end -->
+
 <!-- via54Lab-brand-header:start -->
 <div align="center">
   <img src="./assets/via54-icon-128.png?v=70" alt="via54ScholaBot" width="64" height="64" />
@@ -26,7 +48,6 @@
 > *Papers, SEC filings, and FDA records—pulled from eight sources in one command.*
 <!-- via54Lab-tagline:end -->
 
-# via54ScholaBot · 学术深研引擎 / The Deep-Research Engine
 
 > **人类群星闪耀时 · Moments of Starlight in Human Scholarship**
 >

@@ -1,0 +1,26 @@
+# via54ScholaBot · 学术深研引擎 / The Deep-Research Engine
+
+> 集学术检索、报告检索、文献检索于一体的深度研究引擎，Go 构建、零 Python 依赖，可在本地、服务器或 CI 一键运行。
+
+生态边界：`via54ScholaBot` 负责高速学术/报告/文献检索与结构化 JSON 产出；`via54Medit` 负责临床循证医学（PICO/GRADE）与 PDF bbox 证据核验。
+
+## 核心文档
+- [README.md](README.md)：定位、星图架构、启程命令、环境变量、协议
+- [CLAUDE.md](CLAUDE.md)：仓库工程约定
+
+## 关键文件路径
+- `cmd/`：命令入口（`go build -o build/schola ./cmd/schola`）
+- `internal/`：引擎实现
+- `skills/`：随附 Agent Skill（AAIF）
+- `assets/`：图标与展示资源
+- `go.mod` / `go.sum`：Go 依赖
+- `NOTICE` / `LICENSE`：第三方声明与许可
+
+## 环境变量（BYOK，全部可选）
+- `SCHOLA_DEEPSEEK_API_KEY`
+- `SCHOLA_MINIMAX_API_KEY`
+- `SCHOLA_GLM_API_KEY`
+- `SCHOLA_OPENAI_API_KEY` / `SCHOLA_OPENAI_BASE_URL`
+
+## 命令速查
+`schola research` · `academic` · `report` · `lit` · `memory` · `skill` · `doctor`
