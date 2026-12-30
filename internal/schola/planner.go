@@ -9,13 +9,13 @@ import (
 func defaultSources(scope string) []string {
 	switch scope {
 	case "report":
-		return []string{"sec", "openfda", "crossref"}
+		return []string{"sec", "openfda", "clinicaltrials", "crossref"}
 	case "literature":
 		return []string{"unpaywall", "crossref", "openalex"}
 	case "academic":
 		return []string{"pubmed", "openalex", "s2", "arxiv", "crossref"}
 	default: // all
-		return []string{"pubmed", "openalex", "s2", "arxiv", "crossref", "sec", "openfda", "unpaywall"}
+		return []string{"pubmed", "openalex", "s2", "arxiv", "crossref", "sec", "openfda", "clinicaltrials", "unpaywall"}
 	}
 }
 

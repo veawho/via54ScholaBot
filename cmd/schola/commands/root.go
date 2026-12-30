@@ -35,6 +35,7 @@ func init() {
 		newLitCmd(),
 		newMemoryCmd(),
 		newSkillCmd(),
+		newMCPCmd(),
 		newDoctorCmd(),
 		newVersionCmd(),
 	)

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -40,12 +41,19 @@ func defaultClient() HTTPClient {
 	return &http.Client{Timeout: 20 * time.Second}
 }
 
+func scholaEmail() string {
+	if e := strings.TrimSpace(os.Getenv("SCHOLA_EMAIL")); e != "" {
+		return e
+	}
+	return "contact@via54.net"
+}
+
 func getJSON(ctx context.Context, hc HTTPClient, rawURL string, out interface{}) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "via54ScholaBot/0.1 (research engine; mailto:via54@example.com)")
+	req.Header.Set("User-Agent", "via54ScholaBot/0.1 (research engine; mailto:"+scholaEmail()+")")
 	resp, err := hc.Do(req)
 	if err != nil {
 		return err
@@ -182,21 +190,22 @@ func buildS2(ctx context.Context, base, q string, opts SearchOptions, hc HTTPCli
 
 // ---- PubMed E-utilities ----
 
-type pubmedESearch struct {
-	IDList []string `xml:"IdList>Id"`
+type pubmedESummaryJSON struct {
+	Result map[string]json.RawMessage `json:"result"`
 }
 
-type pubmedESummary struct {
-	DocSum []struct {
-		ID      string `xml:"Id"`
-		Title   string `xml:"Item Name=Title"`
-		PubDate string `xml:"Item Name=PubDate"`
-		Authors []struct {
-			Name string `xml:"Name"`
-		} `xml:"Item Name=AuthorList>Item"`
-		Source string `xml:"Item Name=Source"`
-		DOI    string `xml:"Item Name=DOI"`
-	} `xml:"DocSum"`
+type pubmedDocSumJSON struct {
+	UID     string `json:"uid"`
+	Title   string `json:"title"`
+	PubDate string `json:"pubdate"`
+	Source  string `json:"source"`
+	Authors []struct {
+		Name string `json:"name"`
+	} `json:"authors"`
+	ArticleIDs []struct {
+		IDType string `json:"idtype"`
+		Value  string `json:"value"`
+	} `json:"articleids"`
 }
 
 func buildPubMed(ctx context.Context, base, q string, opts SearchOptions, hc HTTPClient) ([]SourceHit, error) {
@@ -214,15 +223,31 @@ func buildPubMed(ctx context.Context, base, q string, opts SearchOptions, hc HTT
 		return nil, nil
 	}
 	ids := strings.Join(es.EsSearchResult.IDList, ",")
-	suURL := base + "/entrez/eutils/esummary.fcgi?db=pubmed&retmode=xml&id=" + ids
-	var su pubmedESummary
-	if err := getXML(ctx, hc, suURL, &su); err != nil {
+	suURL := base + "/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=" + ids
+	var su pubmedESummaryJSON
+	if err := getJSON(ctx, hc, suURL, &su); err != nil {
 		return nil, err
 	}
-	hits := make([]SourceHit, 0, len(su.DocSum))
-	for _, d := range su.DocSum {
-		h := SourceHit{Source: "pubmed", Kind: Academic, Title: d.Title,
-			Venue: d.Source, Year: firstYear(d.PubDate), DOI: d.DOI}
+	hits := make([]SourceHit, 0, len(es.EsSearchResult.IDList))
+	for _, id := range es.EsSearchResult.IDList {
+		raw, ok := su.Result[id]
+		if !ok {
+			continue
+		}
+		var d pubmedDocSumJSON
+		if err := json.Unmarshal(raw, &d); err != nil {
+			continue
+		}
+		var doi string
+		for _, aid := range d.ArticleIDs {
+			if strings.EqualFold(aid.IDType, "doi") && aid.Value != "" {
+				doi = aid.Value
+				break
+			}
+		}
+		h := SourceHit{Source: "pubmed", Kind: Academic, Title: strings.TrimSpace(d.Title),
+			Venue: d.Source, Year: firstYear(d.PubDate), DOI: doi,
+			URL: "https://pubmed.ncbi.nlm.nih.gov/" + id + "/"}
 		for _, a := range d.Authors {
 			if a.Name != "" {
 				h.Authors = append(h.Authors, a.Name)
@@ -301,7 +326,7 @@ type crossrefResp struct {
 				Given  string `json:"given"`
 				Family string `json:"family"`
 			} `json:"author"`
-			IsReference bool `json:"is-referenced-by-count"`
+			IsReferencedByCount int `json:"is-referenced-by-count"`
 		} `json:"items"`
 	} `json:"message"`
 }
@@ -314,7 +339,7 @@ func buildCrossref(ctx context.Context, base, q string, opts SearchOptions, hc H
 	}
 	hits := make([]SourceHit, 0, len(resp.Message.Items))
 	for _, r := range resp.Message.Items {
-		h := SourceHit{Source: "crossref", Kind: Academic, DOI: r.DOI, Year: firstYear(fmt.Sprintf("%v", r.Published.DateParts))}
+		h := SourceHit{Source: "crossref", Kind: Academic, DOI: r.DOI, Year: firstYear(fmt.Sprintf("%v", r.Published.DateParts)), Citations: r.IsReferencedByCount}
 		if len(r.Title) > 0 {
 			h.Title = r.Title[0]
 		}
@@ -338,25 +363,52 @@ func buildCrossref(ctx context.Context, base, q string, opts SearchOptions, hc H
 // ---- SEC EDGAR（公司提交检索）----
 
 func buildSEC(ctx context.Context, base, q string, opts SearchOptions, hc HTTPClient) ([]SourceHit, error) {
-	// SEC 检索接口按公司名近似匹配（示例：搜索公司简称）
+	// SEC 检索接口按公司名近似匹配（Atom feed: <entry> 元素）
 	u := base + "/cgi-bin/browse-edgar?action=getcompany&company=" +
 		url.QueryEscape(q) + "&type=10-K&output=atom"
-	var r struct {
-		Results []struct {
-			CompanyName string `xml:"companyName"`
-			FormType    string `xml:"formType"`
-			FilingDate  string `xml:"filingDate"`
-			FilingHref  string `xml:"filingHref"`
-		} `xml:"results>result"`
+	var feed struct {
+		Entries []struct {
+			Title   string `xml:"title"`
+			Updated string `xml:"updated"`
+			Link    struct {
+				Href string `xml:"href,attr"`
+			} `xml:"link"`
+			Content struct {
+				CompanyName string `xml:"company-name"`
+				FilingType  string `xml:"filing-type"`
+				FilingDate  string `xml:"filing-date"`
+				FilingHref  string `xml:"filing-href"`
+			} `xml:"content"`
+		} `xml:"entry"`
 	}
-	if err := getXML(ctx, hc, u, &r); err != nil {
+	if err := getXML(ctx, hc, u, &feed); err != nil {
 		return nil, err
 	}
-	hits := make([]SourceHit, 0, len(r.Results))
-	for _, x := range r.Results {
-		h := SourceHit{Source: "sec", Kind: Report, Title: x.CompanyName + " " + x.FormType,
-			Venue: "SEC EDGAR", Year: firstYear(x.FilingDate), URL: x.FilingHref}
-		hits = append(hits, h)
+	hits := make([]SourceHit, 0, len(feed.Entries))
+	for _, e := range feed.Entries {
+		if opts.Limit > 0 && len(hits) >= opts.Limit {
+			break
+		}
+		title := strings.TrimSpace(strings.TrimSpace(e.Content.CompanyName) + " " + strings.TrimSpace(e.Content.FilingType))
+		if title == "" {
+			title = strings.TrimSpace(e.Title)
+		}
+		date := strings.TrimSpace(e.Content.FilingDate)
+		if date == "" {
+			date = strings.TrimSpace(e.Updated)
+		}
+		href := strings.TrimSpace(e.Content.FilingHref)
+		if href == "" {
+			href = strings.TrimSpace(e.Link.Href)
+		}
+		hits = append(hits, SourceHit{
+			Source: "sec",
+			Kind:   Report,
+			Title:  title,
+			Venue:  "SEC EDGAR",
+			Year:   firstYear(date),
+			URL:    href,
+		})
 	}
 	return hits, nil
 }
@@ -368,10 +420,10 @@ func buildOpenFDA(ctx context.Context, base, q string, opts SearchOptions, hc HT
 		url.QueryEscape(q) + "&limit=" + fmt.Sprintf("%d", opts.Limit)
 	var r struct {
 		Results []struct {
-			Receivedate      string `json:"receivedate"`
-			Seriousnessdeath int    `json:"seriousnessdeath"`
+			Receivedate      string          `json:"receivedate"`
+			Seriousnessdeath json.RawMessage `json:"seriousnessdeath"`
 			Patient          struct {
-				Patientonsetage int `json:"patientonsetage"`
+				Patientonsetage json.RawMessage `json:"patientonsetage"`
 			} `json:"patient"`
 		} `json:"results"`
 	}
@@ -398,7 +450,7 @@ func buildUnpaywall(ctx context.Context, base, q string, opts SearchOptions, hc 
 	} else {
 		return nil, fmt.Errorf("unpaywall 需要 DOI 作为查询（收到 %q）", q)
 	}
-	u := base + "/v2/" + url.PathEscape(doi) + "?email=via54@example.com"
+	u := base + "/v2/" + url.PathEscape(doi) + "?email=" + url.QueryEscape(scholaEmail())
 	var r struct {
 		Title  string `json:"title"`
 		IsOA   bool   `json:"is_oa"`
@@ -417,20 +469,88 @@ func buildUnpaywall(ctx context.Context, base, q string, opts SearchOptions, hc 
 	return []SourceHit{h}, nil
 }
 
+// ---- ClinicalTrials.gov API v2（临床试验注册报告）----
+
+func buildClinicalTrials(ctx context.Context, base, q string, opts SearchOptions, hc HTTPClient) ([]SourceHit, error) {
+	u := base + "/api/v2/studies?query.term=" + url.QueryEscape(q) + "&pageSize=" + fmt.Sprintf("%d", opts.Limit)
+	var r struct {
+		Studies []struct {
+			ProtocolSection struct {
+				IdentificationModule struct {
+					NCTID      string `json:"nctId"`
+					BriefTitle string `json:"briefTitle"`
+				} `json:"identificationModule"`
+				StatusModule struct {
+					OverallStatus   string `json:"overallStatus"`
+					StartDateStruct struct {
+						Date string `json:"date"`
+					} `json:"startDateStruct"`
+				} `json:"statusModule"`
+				DesignModule struct {
+					Phases []string `json:"phases"`
+				} `json:"designModule"`
+				DescriptionModule struct {
+					BriefSummary string `json:"briefSummary"`
+				} `json:"descriptionModule"`
+			} `json:"protocolSection"`
+		} `json:"studies"`
+	}
+	if err := getJSON(ctx, hc, u, &r); err != nil {
+		return nil, err
+	}
+	hits := make([]SourceHit, 0, len(r.Studies))
+	for _, st := range r.Studies {
+		idMod := st.ProtocolSection.IdentificationModule
+		stMod := st.ProtocolSection.StatusModule
+		metaParts := make([]string, 0, 2)
+		if stMod.OverallStatus != "" {
+			metaParts = append(metaParts, stMod.OverallStatus)
+		}
+		if len(st.ProtocolSection.DesignModule.Phases) > 0 {
+			metaParts = append(metaParts, strings.Join(st.ProtocolSection.DesignModule.Phases, "/"))
+		}
+		venue := "ClinicalTrials.gov"
+		if len(metaParts) > 0 {
+			venue = "ClinicalTrials.gov (" + strings.Join(metaParts, ", ") + ")"
+		}
+		title := idMod.BriefTitle
+		if title == "" {
+			title = idMod.NCTID
+		} else if idMod.NCTID != "" {
+			title = idMod.NCTID + ": " + title
+		}
+		studyURL := ""
+		if idMod.NCTID != "" {
+			studyURL = "https://clinicaltrials.gov/study/" + idMod.NCTID
+		}
+		hits = append(hits, SourceHit{
+			Source:   "clinicaltrials",
+			Kind:     Report,
+			Title:    title,
+			Year:     firstYear(stMod.StartDateStruct.Date),
+			Venue:    venue,
+			URL:      studyURL,
+			Abstract: st.ProtocolSection.DescriptionModule.BriefSummary,
+		})
+	}
+	return hits, nil
+}
+
 // NewSourceRegistry 注册全部内置源
 func NewSourceRegistry(hc HTTPClient) map[string]Source {
 	if hc == nil {
 		hc = defaultClient()
 	}
 	reg := map[string]Source{
-		"openalex":  &httpSource{name: "openalex", kind: Academic, base: "https://api.openalex.org", hc: hc, build: buildOpenAlex},
-		"s2":        &httpSource{name: "s2", kind: Academic, base: "https://api.semanticscholar.org", hc: hc, build: buildS2},
-		"pubmed":    &httpSource{name: "pubmed", kind: Academic, base: "https://eutils.ncbi.nlm.nih.gov", hc: hc, build: buildPubMed},
-		"arxiv":     &httpSource{name: "arxiv", kind: Academic, base: "http://export.arxiv.org", hc: hc, build: buildArxiv},
-		"crossref":  &httpSource{name: "crossref", kind: Academic, base: "https://api.crossref.org", hc: hc, build: buildCrossref},
-		"sec":       &httpSource{name: "sec", kind: Report, base: "https://www.sec.gov", hc: hc, build: buildSEC},
-		"openfda":   &httpSource{name: "openfda", kind: Report, base: "https://api.fda.gov", hc: hc, build: buildOpenFDA},
-		"unpaywall": &httpSource{name: "unpaywall", kind: Literature, base: "https://api.unpaywall.org", hc: hc, build: buildUnpaywall},
+		"openalex":       &httpSource{name: "openalex", kind: Academic, base: "https://api.openalex.org", hc: hc, build: buildOpenAlex},
+		"s2":             &httpSource{name: "s2", kind: Academic, base: "https://api.semanticscholar.org", hc: hc, build: buildS2},
+		"pubmed":         &httpSource{name: "pubmed", kind: Academic, base: "https://eutils.ncbi.nlm.nih.gov", hc: hc, build: buildPubMed},
+		"arxiv":          &httpSource{name: "arxiv", kind: Academic, base: "http://export.arxiv.org", hc: hc, build: buildArxiv},
+		"crossref":       &httpSource{name: "crossref", kind: Academic, base: "https://api.crossref.org", hc: hc, build: buildCrossref},
+		"sec":            &httpSource{name: "sec", kind: Report, base: "https://www.sec.gov", hc: hc, build: buildSEC},
+		"openfda":        &httpSource{name: "openfda", kind: Report, base: "https://api.fda.gov", hc: hc, build: buildOpenFDA},
+		"clinicaltrials": &httpSource{name: "clinicaltrials", kind: Report, base: "https://clinicaltrials.gov", hc: hc, build: buildClinicalTrials},
+		"unpaywall":      &httpSource{name: "unpaywall", kind: Literature, base: "https://api.unpaywall.org", hc: hc, build: buildUnpaywall},
 	}
 	return reg
 }
