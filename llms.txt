@@ -1,26 +1,47 @@
-# via54ScholaBot · 学术深研引擎 / The Deep-Research Engine
+# via54ScholaBot (`schola`)
 
-> 集学术检索、报告检索、文献检索于一体的深度研究引擎，Go 构建、零 Python 依赖，可在本地、服务器或 CI 一键运行。
+> Single-binary Go deep-research engine and native stdio MCP server spanning 9 academic, regulatory, clinical-trial, and open-access literature sources.
 
-生态边界：`via54ScholaBot` 负责高速学术/报告/文献检索与结构化 JSON 产出；`via54Medit` 负责临床循证医学（PICO/GRADE）与 PDF bbox 证据核验。
+## License
 
-## 核心文档
-- [README.md](README.md)：定位、星图架构、启程命令、环境变量、协议
-- [CLAUDE.md](CLAUDE.md)：仓库工程约定
+Dual-licensed: choose either **MIT License** (`LICENSE`, default) or `LicenseRef-via54Lab-SAL-Copyleft-NoClaudeCode-1.0` (`LICENSE-SAL`).
 
-## 关键文件路径
-- `cmd/`：命令入口（`go build -o build/schola ./cmd/schola`）
-- `internal/`：引擎实现
-- `skills/`：随附 Agent Skill（AAIF）
-- `assets/`：图标与展示资源
-- `go.mod` / `go.sum`：Go 依赖
-- `NOTICE` / `LICENSE`：第三方声明与许可
+## Data Sources (9)
 
-## 环境变量（BYOK，全部可选）
-- `SCHOLA_DEEPSEEK_API_KEY`
-- `SCHOLA_MINIMAX_API_KEY`
-- `SCHOLA_GLM_API_KEY`
-- `SCHOLA_OPENAI_API_KEY` / `SCHOLA_OPENAI_BASE_URL`
+- **Academic (5)**: `pubmed`, `openalex`, `s2` (Semantic Scholar), `arxiv`, `crossref`
+- **Regulatory & Clinical Trials (3)**: `sec` (SEC EDGAR), `openfda` (OpenFDA FAERS), `clinicaltrials` (ClinicalTrials.gov API v2)
+- **Open-Access DOI Resolution (1)**: `unpaywall`
 
-## 命令速查
-`schola research` · `academic` · `report` · `lit` · `memory` · `skill` · `doctor`
+## Native MCP Server (`schola mcp`)
+
+Launch via newline-delimited JSON-RPC 2.0 over stdio:
+
+```bash
+go build -o schola ./cmd/schola
+./schola mcp
+```
+
+### Tools (5)
+
+- `schola_sources` — List all registered data sources and categories (`read-only`).
+- `schola_academic` — Search academic sources (`pubmed`, `openalex`, `s2`, `arxiv`, `crossref`) with `query`, optional `limit`, and optional `sources` subset (`read-only`).
+- `schola_report` — Search regulatory and clinical trial sources (`sec`, `openfda`, `clinicaltrials`) with `query`, optional `limit`, and optional `sources` subset (`read-only`).
+- `schola_lit` — Resolve open-access full-text URL for a `doi` via Unpaywall (`read-only`).
+- `schola_research` — Run multi-source deep-research orchestration returning structured report JSON and rendered Markdown (`question`, optional `scope`, `depth` 1..3, `lang` `zh`/`en`).
+
+## CLI Usage
+
+```bash
+schola research "GLP-1 cardiovascular outcomes" --scope all --lang en
+schola academic "MAP-Elites algorithm evolution" --limit 5
+schola report "semaglutide" --sources clinicaltrials,openfda
+schola lit 10.1056/NEJMoa1234
+schola mcp
+```
+
+## Key Docs
+
+- `README.md` — Installation, flags, and offline mode
+- `LICENSE` / `LICENSE-SAL` — Dual-license terms
+- `cmd/schola/commands/mcp.go` — MCP CLI entrypoint
+- `internal/schola/mcp.go` — JSON-RPC 2.0 tool registry and dispatcher

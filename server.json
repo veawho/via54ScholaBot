@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.veawho/via54scholabot",
+  "title": "via54ScholaBot",
+  "description": "Single-binary Go deep-research MCP server across 9 sources (OpenAlex, Semantic Scholar, PubMed, arXiv, Crossref, ClinicalTrials.gov v2, SEC EDGAR, OpenFDA, Unpaywall). 5 tools.",
+  "version": "0.1.0",
+  "websiteUrl": "https://via54.net/index/en/project-via54scholabot.html",
+  "repository": {
+    "url": "https://github.com/veawho/via54ScholaBot",
+    "source": "github"
+  }
+}
