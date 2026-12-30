@@ -45,7 +45,7 @@ go build -o build/schola ./cmd/schola
 <!-- via54Lab-tagline:start -->
 > **学术论文、SEC 财报、FDA 药监，一条命令查个透彻。**
 >
-> *Papers, SEC filings, and FDA records—pulled from eight sources in one command.*
+> *Papers, SEC filings, and FDA records—pulled from nine sources in one command.*
 <!-- via54Lab-tagline:end -->
 
 
@@ -122,7 +122,7 @@ cmd/schola          CLI 入口（cobra）
 internal/schola     —— 深度研究核心
     ├─ schola.go        领域模型（ResearchTask / Report / Evidence）
     ├─ planner.go       研究规划与中文关键词提取
-    ├─ sources.go       8 大数据源适配器（JSON / XML）
+    ├─ sources.go       9 大数据源适配器（JSON / XML）
     ├─ orchestrator.go  并发检索 → 去重 → 综合 → 报告
     ├─ memory.go        三层记忆（会话 / 项目 / 长期）
     ├─ router.go        BYOK 多模型路由（OpenAI 兼容）
@@ -145,11 +145,11 @@ go vet ./internal/... ./cmd/...
 
 ## ✦ 协议 / License
 
-[AGPL v3.0](LICENSE) — 自由软件，永续闪耀。
+[MIT](LICENSE) 或 [via54Lab SAL v1.0](./LICENSE-SAL) 双授权（MIT 为默认）— 自由使用、修改与分发。
 
-此项目的灵魂属于所有愿意分享知识的人。你的修改与分发，同样须以 AGPL v3.0 向世界敞开。
+默认以 MIT 授权，可自由使用、修改与分发；需要网络级 Copyleft、或需明确排除 Anthropic / Claude Code 的场景，可选用 via54Lab SAL v1.0。完整条款见 [LICENSING.md](./LICENSING.md)、[LICENSE](./LICENSE)、[LICENSE-SAL](./LICENSE-SAL) 与 [NOTICE](./NOTICE)。
 
-The soul of this project belongs to all who share knowledge. Your modifications and distributions must likewise be opened to the world under AGPL v3.0.
+Licensed under MIT by default, or under the via54Lab Source-Available Network-Copyleft License v1.0 (Anti-Claude-Code Edition) where network copyleft or the Anthropic exclusion clause is required. See LICENSING.md, LICENSE, LICENSE-SAL and NOTICE for the full terms.
 
 ## ✦ 致谢 / Gratitude
 
@@ -160,7 +160,7 @@ To the pioneers of via54Medit, to Jadense — *stones from other hills may serve
 ---
 
 *通过 antigravity 开发 · Crafted with antigravity*
-*Go · AGPL-3.0 · Built for the curious*
+*Go · MIT · Built for the curious*
 
 <!-- via54Lab-brand-footer:start -->
 <br/>
